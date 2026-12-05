@@ -34,6 +34,7 @@ _BLOCKED_EXTRA_ARG_PREFIXES = {
     "--fingerprint", "--fingerprint-platform",
     "--fingerprint-platform-version", "--fingerprint-brand",
     "--fingerprint-brand-version", "--fingerprint-hardware-concurrency",
+    "--fingerprint-memory",
     "--fingerprint-gpu-vendor", "--fingerprint-gpu-renderer",
     "--disable-spoofing", "--timezone", "--lang", "--accept-lang",
     "--window-size", "--no-sandbox", "--disable-web-security",
@@ -201,6 +202,7 @@ class FingerprintChromiumBackend:
         platform_version = traits["platform_version"]
         brand_version = traits["brand_version"]
         hw_concurrency = int(traits["hardware_concurrency"] or 0)
+        device_memory = int(traits.get("device_memory") or 0)
         accepted = (str(identity.fp_accept_languages or "").strip()
                     or _accept_language(locale))
         args = [
@@ -222,6 +224,11 @@ class FingerprintChromiumBackend:
         if hw_concurrency > 0:
             args.append(
                 "--fingerprint-hardware-concurrency=" + str(hw_concurrency))
+        # Without this the engine derives navigator.deviceMemory from the seed
+        # and happily reports 32, which no real Chrome ever does: the Device
+        # Memory spec clamps the exposed value to at most 8.
+        if device_memory > 0:
+            args.append("--fingerprint-memory=" + str(min(device_memory, 8)))
         try:
             runtime_major = int(self.version.split(".", 1)[0])
         except (TypeError, ValueError):

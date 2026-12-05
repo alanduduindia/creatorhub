@@ -46,6 +46,9 @@ _FP_PLATFORM_VERSIONS = {
     "linux": ("6.5.0", "6.6.0", "6.8.0", "6.11.0"),
 }
 _FP_HARDWARE_CONCURRENCY = (4, 6, 8, 12, 16)
+# Device Memory 规范把上报值裁到 2 的幂且上限 8;内核自派生会给出 32 这类
+# 真实 Chrome 不可能返回的值,必须显式传 --fingerprint-memory 压回合法区间。
+_FP_DEVICE_MEMORY = (4, 8, 8)
 _FP_WINDOWS_BRANDS = ("Chrome", "Chrome", "Edge")
 
 
@@ -74,6 +77,7 @@ def derive_fingerprint_traits(seed: str, *, platform: str = "") -> dict:
         "platform_version": rnd.choice(versions),
         "brand": brand,
         "hardware_concurrency": rnd.choice(_FP_HARDWARE_CONCURRENCY),
+        "device_memory": rnd.choice(_FP_DEVICE_MEMORY),
     }
 
 
@@ -98,6 +102,7 @@ def resolve_effective_fingerprint_traits(
         "brand": brand,
         "brand_version": brand_version,
         "hardware_concurrency": hw,
+        "device_memory": int(derived["device_memory"]),
     }
 
 
