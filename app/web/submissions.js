@@ -7,8 +7,21 @@
        /^\/api\/contents\/\d+\/repost-(xhs|rednote|douyin|shipinhao|kuaishou|tiktok|bilibili|instagram|twitter|facebook|youtube)$/.test(path));
   }
   async function fingerprint(value) {
-    const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-    return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+    const subtle = globalThis.crypto && globalThis.crypto.subtle;
+    if (subtle) {
+      const bytes = await subtle.digest("SHA-256", new TextEncoder().encode(value));
+      return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+    }
+    // 非安全上下文(http 远程访问)下没有 SubtleCrypto。该值只当本地存储键用,
+    // 不参与鉴权,降级成非密码学哈希即可,不要让整条提交链路直接报错。
+    let h1 = 0x811c9dc5, h2 = 0x01000193;
+    for (let i = 0; i < value.length; i++) {
+      const c = value.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+      h2 = Math.imul(h2 ^ c, 2246822519) >>> 0;
+    }
+    return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0") +
+      "-" + value.length.toString(16);
   }
   function newKey() {
     return Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, "0")).join("");

@@ -1,6 +1,7 @@
 """Lightweight boundaries for a single-user, local-only workbench. No login."""
 from __future__ import annotations
 
+import os
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
@@ -20,9 +21,17 @@ def loopback(host: str) -> bool:
         return False
 
 
+def remote_access_enabled() -> bool:
+    # 部署到远程主机(如 EC2)时用 CREATORHUB_ALLOW_REMOTE=1 放行非回环来源。
+    # 这会去掉工作台唯一的访问边界，必须自行用安全组/防火墙/反代认证兜住。
+    return os.getenv("CREATORHUB_ALLOW_REMOTE", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def local_request(request: Request) -> bool:
     # Both the peer and Host matter: a DNS-rebinding Host or a local reverse
     # proxy does not turn an arbitrary remote page into the local workbench.
+    if remote_access_enabled():
+        return True
     return bool(request.client and loopback(request.client.host)
                 and loopback(request.url.hostname or ""))
 
